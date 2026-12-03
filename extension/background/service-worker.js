@@ -22,9 +22,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'CHATTABLE_VERIFY_LICENSE') {
-    LM.verifyLicenseKey(message.licenseKey, {
-      offlineTestMode: Boolean(message.offlineTestMode)
-    })
+    LM.verifyLicenseKey(message.licenseKey)
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, error: 'unexpected_error', message: err.message }));
     return true;

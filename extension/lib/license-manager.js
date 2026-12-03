@@ -3,7 +3,7 @@
  * - Free Tier: Unlimited Markdown copy/export, unlimited single-table CSV, 3 Excel (.xlsx) exports/day
  * - Pro Tier ($9 one-time via Gumroad): Unlimited .xlsx, multi-sheet .xlsx workbook, JSON export
  * - Verifies license keys against official POST https://api.gumroad.com/v2/licenses/verify
- * - Caches license & daily quota in chrome.storage.local with offline test mode & failure fallback
+ * - Caches license & daily quota in chrome.storage.local with a 30-day offline grace fallback
  */
 (function (root) {
   'use strict';
@@ -12,12 +12,11 @@
 
   const CONFIG = {
     GUMROAD_VERIFY_URL: 'https://api.gumroad.com/v2/licenses/verify',
-    // Replace with your live Gumroad Product ID before publishing Pro purchases
-    GUMROAD_PRODUCT_ID: 'chattable-pro-exporter',
-    GUMROAD_CHECKOUT_URL: 'https://gumroad.com/l/chattable-pro',
+    // Live Gumroad product for ChatTable Pro ($9 one-time)
+    GUMROAD_PRODUCT_ID: '-MoFXcJUfSifdVKyY7o8FQ==',
+    GUMROAD_CHECKOUT_URL: 'https://9413612092659.gumroad.com/l/chattable-pro',
     FREE_DAILY_XLSX_LIMIT: 3,
     OFFLINE_GRACE_MS: 30 * 24 * 60 * 60 * 1000, // 30 days grace for cached Pro licenses on network errors
-    OFFLINE_TEST_KEYS: ['CHATTABLE-PRO-TEST-2026', 'CHATTABLE-DEMO-PRO'],
     STORAGE_KEYS: {
       LICENSE: 'chattable_license_v1',
       QUOTA: 'chattable_daily_quota_v1',
@@ -218,8 +217,8 @@
 
     /**
      * Verify a Gumroad license key via POST https://api.gumroad.com/v2/licenses/verify.
-     * Supports offline test keys / explicit offlineTestMode, and caches verified Pro state.
-     * Includes graceful failure fallback for previously verified cached licenses.
+     * Caches verified Pro state and includes graceful failure fallback for previously
+     * verified cached licenses. Only real Gumroad-issued keys can unlock Pro.
      */
     async function verifyLicenseKey(rawKey, verifyOpts) {
       const options = verifyOpts || {};
@@ -229,29 +228,6 @@
       }
 
       const nowIso = nowFn().toISOString();
-      const upperKey = licenseKey.toUpperCase();
-
-      // Offline Test Mode (explicit flag or built-in demo test key)
-      if (options.offlineTestMode === true || CONFIG.OFFLINE_TEST_KEYS.includes(upperKey)) {
-        const record = {
-          tier: 'pro',
-          licenseKey: upperKey,
-          maskedKey: maskLicenseKey(upperKey),
-          mode: 'offline_test',
-          verifiedAt: nowIso,
-          lastCheckedAt: nowIso,
-          email: 'offline-test@chattable.local'
-        };
-        await storage.set({ [CONFIG.STORAGE_KEYS.LICENSE]: record });
-        return {
-          ok: true,
-          tier: 'pro',
-          mode: 'offline_test',
-          fallback: false,
-          license: record,
-          message: 'Pro unlocked in Offline Test Mode.'
-        };
-      }
 
       if (!fetchFn) {
         return handleNetworkFallback(licenseKey, 'fetch_unavailable');
@@ -349,7 +325,7 @@
         ok: false,
         error: errorCode || 'network_error',
         fallback: false,
-        message: 'Could not reach Gumroad to verify your license. Check your internet connection or use Offline Test Mode.'
+        message: 'Could not reach Gumroad to verify your license key. Check your internet connection and try again.'
       };
     }
 
@@ -365,8 +341,7 @@
         isPro: license.tier === 'pro',
         license,
         quota,
-        checkoutUrl: CONFIG.GUMROAD_CHECKOUT_URL,
-        offlineTestKeyHint: CONFIG.OFFLINE_TEST_KEYS[0]
+        checkoutUrl: CONFIG.GUMROAD_CHECKOUT_URL
       };
     }
 

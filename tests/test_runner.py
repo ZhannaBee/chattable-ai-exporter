@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socketserver
 import subprocess
 import sys
@@ -36,15 +37,53 @@ CHROME_CANDIDATES = [
     Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
 ]
 
+# Cross-platform fallbacks: an explicit env var, then a PATH lookup, then the
+# Playwright browser cache (used by CI and Linux/macOS checkouts).
+BROWSER_ENV_VARS = ("CHATTABLE_BROWSER", "CHROME_PATH")
+BROWSER_EXECUTABLES = (
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+    "microsoft-edge",
+    "msedge",
+)
+PLAYWRIGHT_CACHE_GLOBS = (
+    "chromium-*/chrome-linux64/chrome",
+    "chromium-*/chrome-linux/chrome",
+    "chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium",
+)
+
 NS_MAIN = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 NS_REL = {"r": "http://schemas.openxmlformats.org/package/2006/relationships"}
 
 
 def find_browser() -> Path:
+    for env_var in BROWSER_ENV_VARS:
+        configured = os.environ.get(env_var)
+        if configured and Path(configured).exists():
+            return Path(configured)
     for p in CHROME_CANDIDATES:
         if p.exists():
             return p
-    raise FileNotFoundError("Could not find Chrome or Edge binary for headless DOM tests.")
+    for name in BROWSER_EXECUTABLES:
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    for cache_dir in (
+        Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "")) if os.environ.get("PLAYWRIGHT_BROWSERS_PATH") else None,
+        Path.home() / ".cache" / "ms-playwright",
+    ):
+        if cache_dir is None or not cache_dir.is_dir():
+            continue
+        for pattern in PLAYWRIGHT_CACHE_GLOBS:
+            for candidate in sorted(cache_dir.glob(pattern)):
+                if candidate.is_file():
+                    return candidate
+    raise FileNotFoundError(
+        "Could not find Chrome or Edge binary for headless DOM tests. "
+        "Install Chrome/Edge, or set CHATTABLE_BROWSER to the browser executable."
+    )
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):

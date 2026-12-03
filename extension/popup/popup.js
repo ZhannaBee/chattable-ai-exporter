@@ -29,7 +29,6 @@
     licenseProBox: document.getElementById('licenseProBox'),
     licenseKeyInput: document.getElementById('licenseKeyInput'),
     activateBtn: document.getElementById('activateBtn'),
-    offlineTestBtn: document.getElementById('offlineTestBtn'),
     deactivateBtn: document.getElementById('deactivateBtn'),
     proModeLabel: document.getElementById('proModeLabel'),
     proKeyDisplay: document.getElementById('proKeyDisplay'),
@@ -120,8 +119,7 @@
       els.quotaBarFill.classList.remove('depleted');
       els.licenseFreeBox.classList.add('hidden');
       els.licenseProBox.classList.remove('hidden');
-      els.proModeLabel.textContent =
-        snapshot.license && snapshot.license.mode === 'offline_test' ? 'Offline Test' : 'Gumroad';
+      els.proModeLabel.textContent = 'Gumroad';
       els.proKeyDisplay.textContent = (snapshot.license && snapshot.license.maskedKey) || 'Verified';
     } else {
       const q = (snapshot && snapshot.quota) || { remaining: 3, limit: 3 };
@@ -325,11 +323,9 @@
     }
   }
 
-  async function handleActivate(offlineTestMode) {
+  async function handleActivate() {
     clearFeedback();
-    const key = offlineTestMode
-      ? LM.CONFIG.OFFLINE_TEST_KEYS[0]
-      : els.licenseKeyInput.value.trim();
+    const key = els.licenseKeyInput.value.trim();
 
     if (!key) {
       showFeedback('Please paste your Gumroad license key first.', 'error');
@@ -342,8 +338,7 @@
     try {
       const res = await sendBackgroundMessage({
         type: 'CHATTABLE_VERIFY_LICENSE',
-        licenseKey: key,
-        offlineTestMode: Boolean(offlineTestMode)
+        licenseKey: key
       });
 
       if (res && res.ok) {
@@ -372,11 +367,10 @@
   els.copyMdBtn.addEventListener('click', () => handleExportConversation('markdown_copy'));
   els.downloadMdBtn.addEventListener('click', () => handleExportConversation('markdown_file'));
   els.downloadJsonBtn.addEventListener('click', () => handleExportConversation('json'));
-  els.activateBtn.addEventListener('click', () => handleActivate(false));
-  els.offlineTestBtn.addEventListener('click', () => handleActivate(true));
+  els.activateBtn.addEventListener('click', () => handleActivate());
   els.deactivateBtn.addEventListener('click', handleDeactivate);
   els.licenseKeyInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') handleActivate(false);
+    if (e.key === 'Enter') handleActivate();
   });
 
   // Boot

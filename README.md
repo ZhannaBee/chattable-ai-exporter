@@ -46,10 +46,15 @@ chrome_ext_ai_exporter/
 3. Click **Load unpacked** and select `chrome_ext_ai_exporter/extension/`
 4. Visit `chatgpt.com`, `claude.ai`, or `gemini.google.com`
 
-### 2. Configure Your Live Gumroad Product ID (Before Store Launch)
-Edit `CONFIG.GUMROAD_PRODUCT_ID` and `CONFIG.GUMROAD_CHECKOUT_URL` in [extension/lib/license-manager.js](extension/lib/license-manager.js) (and update the checkout link in [extension/popup/popup.html](extension/popup/popup.html)).
+### 2. Live Gumroad Pro Product (Already Configured)
+ChatTable Pro is sold on Gumroad as a $9 one-time product with per-sale license keys:
 
-To test Pro features locally without a live Gumroad key, click **Try Offline Test Key** in the popup or enter `CHATTABLE-PRO-TEST-2026`.
+- Product page: <https://9413612092659.gumroad.com/l/chattable-pro>
+- Product ID (used by `POST /v2/licenses/verify`): `-MoFXcJUfSifdVKyY7o8FQ==`
+
+The Product ID and checkout URL live in `CONFIG` in [extension/lib/license-manager.js](extension/lib/license-manager.js); the popup's upgrade link in [extension/popup/popup.html](extension/popup/popup.html) points at the same product page. Only genuine Gumroad-issued license keys unlock Pro — the pre-launch `CHATTABLE-PRO-TEST-2026` test key has been retired and no longer works.
+
+To change pricing or revoke a license, do it in Gumroad (product → Content → License key module).
 
 ### 3. Run Automated Tests & Build Store Package
 ```bash

@@ -285,8 +285,8 @@
         assert(nextDayCheck.allowed === true && nextDayCheck.remaining === 3, 'quota must reset next day');
       });
 
-      // 5. Pro unlock via Gumroad verify mock, invalid/refunded rejection, offline test mode, and network fallback
-      await test('Gumroad license verify, Pro unlock, refund block, offline test mode & fallback', async () => {
+      // 5. Pro unlock via Gumroad verify mock, invalid/refunded rejection, test-key removal, and network fallback
+      await test('Gumroad license verify, Pro unlock, refund block, retired test key & fallback', async () => {
         let capturedUrl = '';
         let capturedBody = '';
         let mockMode = 'valid';
@@ -367,10 +367,11 @@
         const offlineFail = await lm.verifyLicenseKey('UNVERIFIED-KEY-1111');
         assert(offlineFail.ok === false && offlineFail.error === 'network_error', 'unverified offline fails cleanly');
 
-        // Offline Test Mode unlocks Pro without network
-        const offlineTestRes = await lm.verifyLicenseKey('CHATTABLE-PRO-TEST-2026');
-        assert(offlineTestRes.ok === true && offlineTestRes.mode === 'offline_test', 'offline test key works');
-        assert((await lm.checkFeatureAccess('xlsx_multisheet')).allowed === true, 'offline test unlocks multisheet');
+        // The pre-launch test key must never unlock Pro in the store build
+        mockMode = 'invalid';
+        const retiredKeyRes = await lm.verifyLicenseKey('CHATTABLE-PRO-TEST-2026');
+        assert(retiredKeyRes.ok === false && retiredKeyRes.tier !== 'pro', 'retired test key no longer unlocks Pro');
+        assert((await lm.checkFeatureAccess('xlsx_multisheet')).allowed === false, 'retired test key leaves Pro locked');
       });
 
       // 6. Edge-case stress test: 2x2 merged block, 28 columns (A..AB), XML special chars, emoji, hidden/button stripping
