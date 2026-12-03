@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>ChatTable Automated Browser Test Suite</title>
+  <script src="/extension/lib/zip-builder.js"></script>
+  <script src="/extension/lib/xlsx-builder.js"></script>
+  <script src="/extension/lib/csv-builder.js"></script>
+  <script src="/extension/lib/table-parser.js"></script>
+  <script src="/extension/lib/markdown-converter.js"></script>
+  <script src="/extension/lib/platform-parsers.js"></script>
+  <script src="/extension/lib/license-manager.js"></script>
+</head>
+<body>
+  <pre id="test-result">RUNNING</pre>
+  <script>
+    (async function runSuite() {
+      const CT = globalThis.ChatTable;
+      const results = [];
+      const artifacts = {};
+
+      function assert(condition, msg) {
+        if (!condition) {
+          throw new Error('Assertion failed: ' + msg);
+        }
+      }
+
+      async function test(name, fn) {
+        try {
+          await fn();
+          results.push({ name, passed: true });
+        } catch (err) {
+          results.push({ name, passed: false, error: err && err.message ? err.message : String(err) });
+        }
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function parseHtmlDoc(html, title) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        if (title) doc.title = title;
+        return doc;
+      }
+
+      // 1. ChatGPT mock DOM parsing (turns, code block with language, table with colspan/rowspan + Korean)
+      await test('ChatGPT mock DOM parsing (conversation + Korean colspan/rowspan table + code)', async () => {
+        const html = `
+          <main>
+            <article data-testid="conversation-turn-1">
+              <div data-message-author-role="user">
+                <div class="whitespace-pre-wrap">2026년 분기별 한국 매출표와 파이썬 집계 코드를 정리해 줘.</div>
+              </div>
+            </article>
+            <article data-testid="conversation-turn-2">
+              <div data-message-author-role="assistant">
+                <div class="markdown prose">
+                  <h2>분기별 매출 요약</h2>
+                  <table>
+                    <caption>2026년 한국 매출 현황</caption>
+                    <thead>
+                      <tr>
+                        <th rowspan="2">권역</th>
+                        <th colspan="2">상반기 매출 (억원)</th>
+                        <th rowspan="2">비고</th>
+                      </tr>
+                      <tr>
+                        <th>1분기</th>
+                        <th>2분기</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td rowspan="2">수도권</td>
+                        <td>120</td>
+                        <td>145.5</td>
+                        <td>서울 &amp; 경기<br>성장세</td>
+                      </tr>
+                      <tr>
+                        <td>85</td>
+                        <td>92</td>
+                        <td>인천 "신규" 지점</td>
+                      </tr>
+                      <tr>
+                        <td>영남권</td>
+                        <td colspan="2">198</td>
+                        <td>00123 코드 유지</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <div class="code-container">
+                    <div class="flex items-center"><span>python</span><button>Copy code</button></div>
+                    <pre><code class="language-python">def total_sales(items):
+    return sum(items)</code></pre>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </main>
+        `;
+        const doc = parseHtmlDoc(html, '2026 매출 분석 - ChatGPT');
+        const conv = CT.PlatformParsers.extractConversation(doc, {
+          platform: 'chatgpt',
+          url: 'https://chatgpt.com/c/test-123'
+        });
+
+        assert(conv.platform === 'chatgpt', 'platform must be chatgpt');
+        assert(conv.title === '2026 매출 분석', 'title stripped properly: ' + conv.title);
+        assert(conv.turnCount === 2, 'must detect 2 turns, got ' + conv.turnCount);
+        assert(conv.turns[0].role === 'user', 'turn 0 user');
+        assert(conv.turns[1].role === 'assistant', 'turn 1 assistant');
+        assert(conv.tableCount === 1, 'must detect 1 table');
+
+        const tbl = conv.tables[0];
+        assert(tbl.title === '2026년 한국 매출 현황', 'caption title extracted');
+        assert(tbl.rowCount === 5, 'expected 5 rows, got ' + tbl.rowCount);
+        assert(tbl.colCount === 4, 'expected 4 cols, got ' + tbl.colCount);
+        assert(tbl.headerRowCount === 2, 'expected 2 header rows, got ' + tbl.headerRowCount);
+        assert(tbl.merges.length === 5, 'expected 5 merges (3 header + 2 body), got ' + tbl.merges.length);
+
+        // Verify exact grid placement with colspan/rowspan
+        assert(tbl.rows[0][0] === '권역', 'R0C0');
+        assert(tbl.rows[0][1] === '상반기 매출 (억원)', 'R0C1');
+        assert(tbl.rows[0][2] === '', 'R0C2 spanned empty');
+        assert(tbl.rows[0][3] === '비고', 'R0C3');
+        assert(tbl.rows[1][0] === '', 'R1C0 spanned by rowspan');
+        assert(tbl.rows[1][1] === '1분기', 'R1C1');
+        assert(tbl.rows[1][2] === '2분기', 'R1C2');
+        assert(tbl.rows[2][0] === '수도권', 'R2C0');
+        assert(tbl.rows[2][3] === '서울 & 경기\n성장세', 'R2C3 preserves <br> newline & entity');
+        assert(tbl.rows[3][0] === '', 'R3C0 spanned by 수도권 rowspan');
+        assert(tbl.rows[3][1] === '85', 'R3C1 shifted right properly past rowspan');
+        assert(tbl.rows[4][1] === '198' && tbl.rows[4][2] === '', 'R4 colspan');
+        assert(tbl.rows[4][3] === '00123 코드 유지', 'leading zero string intact');
+
+        // Verify Markdown preserves turns, fenced python code, and GFM table
+        const md = CT.MarkdownConverter.conversationToMarkdown(conv);
+        assert(md.includes('# 2026 매출 분석'), 'MD title');
+        assert(md.includes('## User'), 'MD user section');
+        assert(md.includes('## ChatGPT'), 'MD assistant section');
+        assert(md.includes('```python\ndef total_sales(items):'), 'MD fenced python block');
+        assert(!md.includes('Copy code'), 'MD must exclude Copy code button text');
+        assert(md.includes('| 권역 | 상반기 매출 (억원) / 1분기 | 2분기 | 비고 |'), 'MD GFM table header');
+
+        // Build real .xlsx and .csv for Python binary structural verification
+        const xlsxBytes = CT.XlsxBuilder.buildSingleSheet(tbl, '한국매출');
+        const csvBytes = CT.CsvBuilder.buildCsvBytes(tbl, { includeBom: true });
+        artifacts.singleKoreanXlsx = bytesToBase64(xlsxBytes);
+        artifacts.singleKoreanCsv = bytesToBase64(csvBytes);
+        artifacts.chatgptMarkdown = md;
+      });
+
+      // 2. Claude mock DOM parsing (multiple tables -> Pro multi-sheet workbook)
+      await test('Claude mock DOM parsing & multi-sheet XLSX generation', async () => {
+        const html = `
+          <header><button data-testid="chat-title-button">SaaS Pricing Comparison</button></header>
+          <main>
+            <div data-testid="user-message"><p>Compare two pricing models in tables.</p></div>
+            <div data-testid="assistant-message" class="font-claude-response">
+              <h3>Plan Tiers</h3>
+              <table>
+                <thead><tr><th>Tier</th><th>Price</th><th>Limit</th></tr></thead>
+                <tbody>
+                  <tr><td>Free</td><td>$0</td><td>3/day</td></tr>
+                  <tr><td>Pro</td><td>$9</td><td>Unlimited</td></tr>
+                </tbody>
+              </table>
+              <h3>Feature Matrix</h3>
+              <table>
+                <thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead>
+                <tbody>
+                  <tr><td>Multi-Sheet .xlsx</td><td>No</td><td>Yes</td></tr>
+                  <tr><td>JSON Export</td><td>No</td><td>Yes</td></tr>
+                </tbody>
+              </table>
+              <pre><code class="language-json">{"tier": "pro", "price": 9}</code></pre>
+            </div>
+          </main>
+        `;
+        const doc = parseHtmlDoc(html, 'SaaS Pricing Comparison - Claude');
+        const conv = CT.PlatformParsers.extractConversation(doc, {
+          platform: 'claude',
+          url: 'https://claude.ai/chat/abc-456'
+        });
+
+        assert(conv.platform === 'claude', 'platform claude');
+        assert(conv.title === 'SaaS Pricing Comparison', 'claude title');
+        assert(conv.turnCount === 2, 'claude 2 turns');
+        assert(conv.tableCount === 2, 'claude 2 tables');
+        assert(conv.tables[0].title === 'Plan Tiers', 'inferred heading title 1');
+        assert(conv.tables[1].title === 'Feature Matrix', 'inferred heading title 2');
+
+        const md = CT.MarkdownConverter.conversationToMarkdown(conv);
+        assert(md.includes('## Claude'), 'MD Claude heading');
+        assert(md.includes('```json\n{"tier": "pro", "price": 9}\n```'), 'MD json block');
+
+        const multiXlsx = CT.XlsxBuilder.buildMultiSheet(conv.tables);
+        artifacts.multiSheetXlsx = bytesToBase64(multiXlsx);
+      });
+
+      // 3. Gemini mock DOM parsing (custom elements: user-query, model-response, code-block)
+      await test('Gemini mock DOM parsing (custom elements + Korean table + code-block)', async () => {
+        const html = `
+          <div class="conversation-title">제미나이 데이터베이스 비교</div>
+          <main>
+            <user-query>
+              <div class="query-text">SQLite vs Postgres 비교 표 만들어줘</div>
+            </user-query>
+            <model-response>
+              <message-content>
+                <p>아래 표를 참고하세요.</p>
+                <table>
+                  <thead><tr><th>항목</th><th>SQLite</th><th>PostgreSQL</th></tr></thead>
+                  <tbody>
+                    <tr><td>설치</td><td>서버리스</td><td>서버 필요</td></tr>
+                    <tr><td>동시성</td><td>제한적</td><td>우수함</td></tr>
+                  </tbody>
+                </table>
+                <code-block>
+                  <div class="code-block-decoration"><span>sql</span><button>Copy</button></div>
+                  <pre><code>SELECT * FROM users LIMIT 10;</code></pre>
+                </code-block>
+              </message-content>
+            </model-response>
+          </main>
+        `;
+        const doc = parseHtmlDoc(html, 'Google Gemini');
+        const conv = CT.PlatformParsers.extractConversation(doc, {
+          platform: 'gemini',
+          url: 'https://gemini.google.com/app/xyz789'
+        });
+
+        assert(conv.platform === 'gemini', 'platform gemini');
+        assert(conv.title === '제미나이 데이터베이스 비교', 'gemini title');
+        assert(conv.turnCount === 2, 'gemini 2 turns');
+        assert(conv.tableCount === 1, 'gemini 1 table');
+        assert(conv.tables[0].rows[1][1] === '서버리스', 'gemini Korean cell');
+
+        const md = CT.MarkdownConverter.conversationToMarkdown(conv);
+        assert(md.includes('## Gemini'), 'MD Gemini heading');
+        assert(md.includes('```sql\nSELECT * FROM users LIMIT 10;\n```'), 'MD sql code-block');
+      });
+
+      // 4. Free tier daily limit enforcement (3/day xlsx, unlimited csv/md, Pro-only multisheet/json, daily reset)
+      await test('Free tier quota enforcement (3 xlsx/day limit, daily reset, Pro-only gates)', async () => {
+        let currentNow = new Date('2026-12-03T10:00:00');
+        const lm = CT.LicenseManager.createLicenseManager({
+          nowFn: () => currentNow
+        });
+
+        // Unlimited free features
+        assert((await lm.checkFeatureAccess('markdown_copy')).allowed === true, 'md copy free');
+        assert((await lm.checkFeatureAccess('markdown_export')).allowed === true, 'md export free');
+        assert((await lm.checkFeatureAccess('csv_single')).allowed === true, 'csv single free');
+
+        // Pro-only features blocked on Free
+        const multiFree = await lm.checkFeatureAccess('xlsx_multisheet');
+        assert(multiFree.allowed === false && multiFree.reason === 'pro_required', 'multisheet blocked on free');
+        const jsonFree = await lm.checkFeatureAccess('json_export');
+        assert(jsonFree.allowed === false && jsonFree.reason === 'pro_required', 'json blocked on free');
+
+        // 3 free .xlsx exports allowed, 4th blocked
+        for (let i = 1; i <= 3; i++) {
+          const check = await lm.checkFeatureAccess('xlsx_single');
+          assert(check.allowed === true, 'export #' + i + ' should be allowed');
+          const rec = await lm.recordDailyXlsxExport();
+          assert(rec.used === i && rec.remaining === 3 - i, 'quota counter mismatch at #' + i);
+        }
+
+        const fourth = await lm.checkFeatureAccess('xlsx_single');
+        assert(fourth.allowed === false && fourth.reason === 'daily_limit_reached', '4th export must be blocked');
+
+        // Still allow unlimited CSV & Markdown even after hitting Excel daily cap
+        assert((await lm.checkFeatureAccess('csv_single')).allowed === true, 'csv still allowed after cap');
+        assert((await lm.checkFeatureAccess('markdown_export')).allowed === true, 'md still allowed after cap');
+
+        // Next local day resets daily quota to 3
+        currentNow = new Date('2026-12-04T08:00:00');
+        const nextDayCheck = await lm.checkFeatureAccess('xlsx_single');
+        assert(nextDayCheck.allowed === true && nextDayCheck.remaining === 3, 'quota must reset next day');
+      });
+
+      // 5. Pro unlock via Gumroad verify mock, invalid/refunded rejection, offline test mode, and network fallback
+      await test('Gumroad license verify, Pro unlock, refund block, offline test mode & fallback', async () => {
+        let capturedUrl = '';
+        let capturedBody = '';
+        let mockMode = 'valid';
+
+        const mockFetch = async (url, init) => {
+          capturedUrl = url;
+          capturedBody = init.body;
+          if (mockMode === 'network_error') {
+            throw new Error('Failed to fetch');
+          }
+          if (mockMode === 'invalid') {
+            return {
+              ok: false,
+              status: 404,
+              json: async () => ({ success: false, message: 'That license does not exist.' })
+            };
+          }
+          if (mockMode === 'refunded') {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                success: true,
+                uses: 1,
+                purchase: { email: 'buyer@example.com', refunded: true, chargebacked: false }
+              })
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              uses: 1,
+              purchase: { email: 'pro@example.com', refunded: false, chargebacked: false }
+            })
+          };
+        };
+
+        const lm = CT.LicenseManager.createLicenseManager({ fetchFn: mockFetch });
+
+        // Exhaust free quota first
+        await lm.recordDailyXlsxExport();
+        await lm.recordDailyXlsxExport();
+        await lm.recordDailyXlsxExport();
+        assert((await lm.checkFeatureAccess('xlsx_single')).allowed === false, 'free capped before Pro');
+
+        // Invalid key rejected
+        mockMode = 'invalid';
+        const badRes = await lm.verifyLicenseKey('BAD-KEY-1234');
+        assert(badRes.ok === false && badRes.error === 'invalid_license', 'invalid key rejected');
+
+        // Valid Gumroad key activates Pro & hits official endpoint
+        mockMode = 'valid';
+        const okRes = await lm.verifyLicenseKey('GUMROAD-REAL-KEY-9999');
+        assert(okRes.ok === true && okRes.tier === 'pro' && okRes.mode === 'gumroad', 'valid key activates Pro');
+        assert(capturedUrl === 'https://api.gumroad.com/v2/licenses/verify', 'must call official Gumroad URL');
+        assert(capturedBody.includes('license_key=GUMROAD-REAL-KEY-9999'), 'must send license_key');
+
+        // All Pro features unlocked even with 3/3 free quota used!
+        assert((await lm.checkFeatureAccess('xlsx_single')).allowed === true, 'Pro unlocks unlimited xlsx');
+        assert((await lm.checkFeatureAccess('xlsx_multisheet')).allowed === true, 'Pro unlocks multisheet');
+        assert((await lm.checkFeatureAccess('json_export')).allowed === true, 'Pro unlocks json');
+
+        // Network failure fallback preserves cached Pro license
+        mockMode = 'network_error';
+        const fallbackRes = await lm.verifyLicenseKey('GUMROAD-REAL-KEY-9999');
+        assert(fallbackRes.ok === true && fallbackRes.fallback === true && fallbackRes.tier === 'pro', 'cached Pro survives offline fallback');
+
+        // Refunded purchase revokes Pro
+        mockMode = 'refunded';
+        const revokedRes = await lm.verifyLicenseKey('GUMROAD-REAL-KEY-9999');
+        assert(revokedRes.ok === false && revokedRes.error === 'license_revoked', 'refunded license revoked');
+        assert((await lm.checkFeatureAccess('json_export')).allowed === false, 'revoked drops back to free');
+
+        // Network error with NO cached license fails cleanly
+        mockMode = 'network_error';
+        const offlineFail = await lm.verifyLicenseKey('UNVERIFIED-KEY-1111');
+        assert(offlineFail.ok === false && offlineFail.error === 'network_error', 'unverified offline fails cleanly');
+
+        // Offline Test Mode unlocks Pro without network
+        const offlineTestRes = await lm.verifyLicenseKey('CHATTABLE-PRO-TEST-2026');
+        assert(offlineTestRes.ok === true && offlineTestRes.mode === 'offline_test', 'offline test key works');
+        assert((await lm.checkFeatureAccess('xlsx_multisheet')).allowed === true, 'offline test unlocks multisheet');
+      });
+
+      // 6. Edge-case stress test: 2x2 merged block, 28 columns (A..AB), XML special chars, emoji, hidden/button stripping
+      await test('Edge-case table parsing & OOXML generation (2x2 merge, >26 cols, XML chars, hidden UI stripped)', async () => {
+        const headerCols = Array.from({ length: 28 }, (_, i) => '<th>Col' + (i + 1) + '</th>').join('');
+        const bodyCols = Array.from({ length: 28 }, (_, i) => '<td>' + (i === 27 ? '열28 🚀 &lt;tag&gt; &amp; "ok"' : String(i + 1)) + '</td>').join('');
+        const html = `
+          <table>
+            <thead><tr>${headerCols}</tr></thead>
+            <tbody>
+              <tr>${bodyCols}</tr>
+              <tr>
+                <td rowspan="2" colspan="2">2x2 블록<button>Copy</button><span class="sr-only">Hidden</span></td>
+                <td>일반 셀</td>
+              </tr>
+              <tr>
+                <td>하단 셀</td>
+              </tr>
+            </tbody>
+          </table>
+        `;
+        const doc = parseHtmlDoc(html);
+        const tbl = CT.TableParser.parseTable(doc.querySelector('table'), 0);
+        assert(tbl.colCount === 28, 'expected 28 cols, got ' + tbl.colCount);
+        assert(tbl.rows[1][27] === '열28 🚀 <tag> & "ok"', '28th col text preserved');
+        assert(tbl.rows[2][0] === '2x2 블록', 'button and sr-only stripped cleanly, got: ' + tbl.rows[2][0]);
+        assert(tbl.rows[2][2] === '일반 셀', 'cell after 2x2 merge shifted to col 2');
+        assert(tbl.rows[3][2] === '하단 셀', 'row 3 cell shifted past 2x2 rowspan to col 2');
+        assert(tbl.merges.length === 1 && tbl.merges[0].s.r === 2 && tbl.merges[0].e.r === 3 && tbl.merges[0].e.c === 1, '2x2 merge range exact');
+        assert(CT.XlsxBuilder.colIndexToLetter(25) === 'Z', 'col 25 = Z');
+        assert(CT.XlsxBuilder.colIndexToLetter(26) === 'AA', 'col 26 = AA');
+        assert(CT.XlsxBuilder.colIndexToLetter(27) === 'AB', 'col 27 = AB');
+
+        const edgeXlsx = CT.XlsxBuilder.buildSingleSheet(tbl, 'Edge:Case/Test*Name?VeryLongSheetTitle12345');
+        artifacts.edgeCaseXlsx = bytesToBase64(edgeXlsx);
+      });
+
+      const allPassed = results.every((r) => r.passed);
+      document.getElementById('test-result').textContent = JSON.stringify({
+        allPassed,
+        results,
+        artifacts
+      });
+    })();
+  </script>
+</body>
+</html>

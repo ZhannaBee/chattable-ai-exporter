@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatTable — AI Chat to Excel &amp; Markdown Exporter</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="ChatTable logo" class="brand-icon" width="24" height="24" />
+        <div class="brand-text">
+          <h1 class="brand-title">ChatTable</h1>
+          <span class="brand-sub">AI Table &amp; Chat Exporter</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="planBadge" class="badge badge-free">FREE</span>
+        <button id="themeToggleBtn" type="button" class="icon-btn" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="status-card" id="statusCard">
+      <div class="status-top">
+        <span id="platformPill" class="platform-pill">Checking tab…</span>
+        <span id="countsText" class="counts-text">0 tables · 0 turns</span>
+      </div>
+      <div id="chatTitle" class="chat-title">Open ChatGPT, Claude, or Gemini</div>
+      <div id="unsupportedNotice" class="notice hidden">
+        Navigate to <strong>chatgpt.com</strong>, <strong>claude.ai</strong>, or <strong>gemini.google.com</strong> to export tables and chats locally.
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <h2 class="section-title">Tables in AI Responses</h2>
+        <span id="quotaText" class="quota-text">3 / 3 free Excel left</span>
+      </div>
+      <div class="quota-bar-wrap" id="quotaBarWrap">
+        <div id="quotaBarFill" class="quota-bar-fill"></div>
+      </div>
+
+      <div id="tableList" class="table-list">
+        <div class="empty-state">No AI tables detected on this page yet.</div>
+      </div>
+
+      <button id="exportAllXlsxBtn" type="button" class="btn btn-primary btn-full" disabled>
+        <span>Export All Tables (.xlsx Multi-Sheet)</span>
+        <span id="multiSheetLock" class="pro-tag">PRO</span>
+      </button>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <h2 class="section-title">Full Conversation</h2>
+        <span class="subtle-tag">100% Local</span>
+      </div>
+      <div class="btn-grid">
+        <button id="copyMdBtn" type="button" class="btn btn-secondary" disabled>
+          Copy Markdown
+        </button>
+        <button id="downloadMdBtn" type="button" class="btn btn-secondary" disabled>
+          Download .md
+        </button>
+      </div>
+      <button id="downloadJsonBtn" type="button" class="btn btn-outline btn-full mt-8" disabled>
+        <span>Download Structured .json</span>
+        <span id="jsonLock" class="pro-tag">PRO</span>
+      </button>
+    </section>
+
+    <section class="section license-section">
+      <div class="section-header">
+        <h2 class="section-title">ChatTable Pro</h2>
+        <a id="upgradeLink" href="https://gumroad.com/l/chattable-pro" target="_blank" rel="noopener noreferrer" class="upgrade-link">
+          Get Pro ($9 once) →
+        </a>
+      </div>
+
+      <div id="licenseFreeBox">
+        <p class="license-desc">
+          Unlock unlimited <strong>.xlsx</strong> exports, multi-sheet workbooks (<code>Sheet1, Sheet2…</code>), and <strong>JSON</strong> export.
+        </p>
+        <div class="license-input-row">
+          <input
+            id="licenseKeyInput"
+            type="text"
+            class="input"
+            placeholder="Paste Gumroad License Key…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="activateBtn" type="button" class="btn btn-accent">Activate</button>
+        </div>
+        <div class="offline-row">
+          <button id="offlineTestBtn" type="button" class="link-btn">
+            Try Offline Test Key
+          </button>
+          <span class="privacy-note">No server · Verified via Gumroad</span>
+        </div>
+      </div>
+
+      <div id="licenseProBox" class="pro-active-box hidden">
+        <div class="pro-active-info">
+          <div class="pro-active-title">Pro Active <span id="proModeLabel" class="mode-pill">Gumroad</span></div>
+          <div id="proKeyDisplay" class="pro-key-display">****</div>
+        </div>
+        <button id="deactivateBtn" type="button" class="btn btn-ghost">Deactivate</button>
+      </div>
+    </section>
+
+    <div id="feedbackBanner" class="feedback hidden" role="status"></div>
+  </div>
+
+  <script src="../lib/license-manager.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

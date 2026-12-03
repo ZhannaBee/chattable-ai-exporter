@@ -1,0 +1,7 @@
+/* ChatTable minimal non-intrusive host stylesheet (UI itself lives inside Shadow DOM) */
+#chattable-overlay-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483640;
+}

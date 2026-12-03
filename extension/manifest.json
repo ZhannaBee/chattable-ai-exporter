@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "ChatTable — AI Chat to Excel & Markdown Exporter",
+  "short_name": "ChatTable",
+  "version": "1.0.0",
+  "description": "Export ChatGPT, Claude, and Gemini tables to real Excel (.xlsx) & CSV, and save full chats to clean Markdown or JSON — 100% locally.",
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.gumroad.com/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "ChatTable — Export AI Tables & Chat",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "lib/zip-builder.js",
+        "lib/xlsx-builder.js",
+        "lib/csv-builder.js",
+        "lib/table-parser.js",
+        "lib/markdown-converter.js",
+        "lib/platform-parsers.js",
+        "lib/license-manager.js",
+        "content/content.js"
+      ],
+      "css": [
+        "content/content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self';"
+  }
+}
