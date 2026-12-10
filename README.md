@@ -1,6 +1,44 @@
-# ChatTable — AI Chat to Excel & Markdown Exporter (Manifest V3)
+# ChatTable — AI Chat to Excel & Markdown Exporter
 
-100% browser-local Chrome Extension (Manifest V3) for exporting AI tables and full conversations from **ChatGPT**, **Claude**, and **Google Gemini** to real Excel (`.xlsx`), UTF-8 BOM `.csv`, clean Markdown (`.md`), and structured `.json` — with `$0` server costs.
+Export ChatGPT, Claude and Gemini tables to **real Excel (`.xlsx`)**, **CSV**, clean **Markdown** and structured **JSON** — 100% in your browser. Manifest V3, `$0` server costs, no account, no tracking.
+
+**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/gfihfoihjnlghgjdbbbgkjamblibgpni) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/ekbeabkhlfkgncbcabmcfbgijfmangpe)
+**Pro ($9 one-time):** [Get the license key on Gumroad](https://9413612092659.gumroad.com/l/chattable-pro)
+
+## What it does
+
+- **Real Excel files.** Writes standards-compliant OOXML `.xlsx` in the browser — not HTML renamed to `.xlsx`.
+- **Merged cells survive.** `colspan` / `rowspan` are written as native Excel merged cells.
+- **No broken characters.** UTF-8 shared strings for `.xlsx` and a UTF-8 BOM for `.csv`, so Korean, Japanese, Chinese, accented Latin and emoji open correctly in Excel, Google Sheets and Numbers.
+- **Spreadsheet-ready formatting.** Bold header row, frozen header pane, column widths tuned for CJK text, and leading zeros kept intact (`00123` stays `00123`).
+- **Whole conversation.** Copy or download clean Markdown (`.md`) with headings, lists, GFM tables and fenced code blocks — the "Copy code" buttons are stripped out.
+- **Structured JSON export** for developers and knowledge bases (Pro).
+
+Supported AI chats: **ChatGPT** (chatgpt.com), **Claude** (claude.ai), **Google Gemini** (gemini.google.com).
+
+## Free vs Pro
+
+| | Free | Pro — $9 once |
+|---|---|---|
+| Markdown copy & `.md` download | Unlimited | Unlimited |
+| Single-table CSV download | Unlimited | Unlimited |
+| Excel (`.xlsx`) table downloads | 3 per day | Unlimited |
+| Multi-sheet workbook (every table in the chat in one `.xlsx`) | — | Yes |
+| Structured JSON conversation export | — | Yes |
+
+Pro is activated with a Gumroad license key inside the popup and works offline afterwards. No subscription.
+
+## Privacy
+
+- Your prompts, chats and tables never leave your machine.
+- Permissions: `activeTab` and `storage` only — never `<all_urls>`.
+- Content scripts run on `chatgpt.com`, `claude.ai` and `gemini.google.com` only.
+- The only network request is the optional Gumroad license check when you activate Pro.
+- Full policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+
+## Launch — Product Hunt, December 15, 2026
+
+ChatTable launches on Product Hunt on **December 15, 2026** (17:01 KST / 12:01 AM PT). During launch week use promo code **`PH30`** on [Gumroad](https://9413612092659.gumroad.com/l/chattable-pro) for **30% off ChatTable Pro** — valid through December 22, 2026.
 
 ## Project Structure
 
@@ -62,3 +100,11 @@ python scripts/generate_icons.py
 python tests/test_runner.py
 python scripts/build_package.py
 ```
+
+## Also by CleanParse Lab
+
+- **PromptKit** — `/p` prompt vault with `{{variables}}` for ChatGPT, Claude & Gemini · [Chrome](https://chromewebstore.google.com/detail/oidlgdjckfaaoklgdahoofapplkbkigl) · [Edge](https://microsoftedge.microsoft.com/addons/detail/kagdnehknojjopmdjpflocoihmhihdpo)
+
+## Listed on
+
+- [ChatTable on ExtensionFinder](https://extensionfinder.io/extension/chattable-ai-chat-to-excel-markdown-exporter)
