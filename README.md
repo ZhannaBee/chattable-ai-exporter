@@ -107,4 +107,4 @@ python scripts/build_package.py
 
 ## Listed on
 
-- [ChatTable on ExtensionFinder](https://extensionfinder.io/extension/chattable-ai-chat-to-excel-markdown-exporter)
+- [ChatTable on Ext Watch](https://extwatch.com/extensions/chattable-ai-chat-to-excel-markdown-exporter-gfihfoihjnlghgjdbbbgkjamblibgpni)
